@@ -1,0 +1,144 @@
+// 单总线协议实现
+
+#ifndef __ONE_WIRE_H__
+#define __ONE_WIRE_H__
+
+#include "stm32f10x.h"
+#include "Delay.h"
+
+// GPIO 定义
+#define ONEWIRE_PORT GPIOA
+#define ONEWIRE_PIN  5
+
+// GPIO 操作宏
+#define ONEWIRE_LOW()   (ONEWIRE_PORT->BSRR = (1 << (ONEWIRE_PIN + 16)))
+#define ONEWIRE_HIGH()  (ONEWIRE_PORT->BSRR = (1 << ONEWIRE_PIN))
+#define ONEWIRE_READ()  ((ONEWIRE_PORT->IDR & (1 << ONEWIRE_PIN)) ? 1 : 0)
+
+// GPIO 模式切换
+void OneWire_SetInputMode(void);
+void OneWire_SetOutputMode(void);
+
+// 初始化
+void OneWire_Init(void);
+
+// 单总线操作
+int8_t OneWire_ResetPulse(void);       // 返回 0：存在设备，1：无设备
+void OneWire_WriteBit(uint8_t bit);
+uint8_t OneWire_ReadBit(void);
+void OneWire_WriteByte(uint8_t data);
+uint8_t OneWire_ReadByte(void);
+
+#endif
+
+
+
+
+#include "onewire.h"
+
+// 浮空输入
+void OneWire_SetInputMode(void)
+{
+    ONEWIRE_PORT->CRL &= ~GPIO_CRL_MODE5;
+    ONEWIRE_PORT->CRL &= ~GPIO_CRL_CNF5_1;
+    ONEWIRE_PORT->CRL |= GPIO_CRL_CNF5_0;
+}
+
+// 开漏输出
+void OneWire_SetOutputMode(void)
+{
+    ONEWIRE_PORT->CRL |= GPIO_CRL_MODE5;
+    ONEWIRE_PORT->CRL &= ~GPIO_CRL_CNF5_1;
+    ONEWIRE_PORT->CRL |= GPIO_CRL_CNF5_0;
+}
+
+void OneWire_Init(void)
+{
+    RCC->APB2ENR |= RCC_APB2ENR_IOPAEN;  // 开时钟
+    OneWire_SetOutputMode();
+    ONEWIRE_HIGH();
+}
+
+// 复位脉冲
+int8_t OneWire_ResetPulse(void)
+{
+    int8_t ack = 1;
+
+    OneWire_SetOutputMode();
+    ONEWIRE_LOW();
+    Delay_us(480);
+
+    OneWire_SetInputMode();
+    Delay_us(70);
+
+    if (!ONEWIRE_READ()) ack = 0;
+
+    Delay_us(410);
+    OneWire_SetOutputMode();
+    ONEWIRE_HIGH();
+
+    return ack;
+}
+
+// 写1位
+void OneWire_WriteBit(uint8_t bit)
+{
+    OneWire_SetOutputMode();
+    if (bit)
+    {
+        ONEWIRE_LOW();
+        Delay_us(2);
+        ONEWIRE_HIGH();
+        Delay_us(60);
+    }
+    else
+    {
+        ONEWIRE_LOW();
+        Delay_us(60);
+        ONEWIRE_HIGH();
+        Delay_us(2);
+    }
+}
+
+// 读1位
+uint8_t OneWire_ReadBit(void)
+{
+    uint8_t bit = 0;
+
+    OneWire_SetOutputMode();
+    ONEWIRE_LOW();
+    Delay_us(2);
+    ONEWIRE_HIGH();
+    OneWire_SetInputMode();
+    Delay_us(13);
+
+    if (ONEWIRE_READ()) bit = 1;
+
+    Delay_us(45);
+    return bit;
+}
+
+// 写1字节
+void OneWire_WriteByte(uint8_t data)
+{
+    for (uint8_t i = 0; i < 8; i++)
+    {
+        OneWire_WriteBit(data & 0x01);
+        data >>= 1;
+    }
+}
+
+// 读1字节
+uint8_t OneWire_ReadByte(void)
+{
+    uint8_t byte = 0;
+    for (uint8_t i = 0; i < 8; i++)
+    {
+        if (OneWire_ReadBit()) byte |= (1 << i);
+    }
+    return byte;
+}
+
+
+
+
