@@ -2,7 +2,7 @@
 *.uvopt
 *.uvoptx
 *.uvgui
-*.uvguix.user   
+*.uvguix.xf   
 *.uvprojx
 
 # 编译输出
