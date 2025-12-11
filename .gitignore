@@ -2,7 +2,8 @@
 *.uvopt
 *.uvoptx
 *.uvgui
-*.uvguix
+*.uvguix.user   
+*.uvprojx
 
 # 编译输出
 *.axf
@@ -22,6 +23,7 @@ Objects/
 Listings/
 Build/
 RTE/
+DebugConfig/
 
 # STM32CubeMX 生成的临时目录
 Debug/
